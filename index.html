@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gesichtertausch</title>
+<meta name="claude:search" content="Offline-App zum Tauschen von Gesichtern in Fotos. Man wählt zwei Bilder oder ein Gruppenfoto, die App erkennt die Gesichter auf dem Gerät und setzt sie gegenseitig ein. Dunkle, handyfreundliche Oberfläche mit Reglern für Übergang und Stärke. Auch bekannt als Face Swap.">
+<meta name="theme-color" content="#16131c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:dark;--bg:#16131c;--card:#221d2b;--line:#3a3245;--ink:#f4eff8;--dim:#b3a8c2;--acc:#ff6b4a;--sup:#5fd4c4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:auto;padding:20px 16px 48px}
+h1{font-size:34px;line-height:1.05;margin:4px 0 6px;letter-spacing:-.01em}
+#status{color:var(--dim);margin:0 0 18px;font-size:14px}
+.tabs{display:flex;gap:6px;background:var(--card);padding:5px;border-radius:14px;margin-bottom:16px}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:none;color:var(--dim);font-family:inherit;font-weight:600;font-size:15px;padding:8px}
+.tabs button[aria-selected=true]{background:var(--acc);color:#1a0f0b}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+body[data-mode=group] .pair,body:not([data-mode=group]) .group{display:none}
+.slot{position:relative;display:block;aspect-ratio:3/4;border:2px dashed var(--line);border-radius:16px;background:var(--card);overflow:hidden;cursor:pointer}
+.group .slot{aspect-ratio:4/3}
+.slot input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.slot.filled{border-style:solid;border-color:var(--sup)}
+.slot.filled img{display:block}
+.slot .lab{position:absolute;left:0;right:0;bottom:0;padding:10px;font-weight:600;background:linear-gradient(transparent,#000c);font-size:15px}
+.slot .n{display:block;font-weight:400;font-size:13px;color:var(--sup)}
+.slot .plus{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;color:var(--line);font-weight:300}
+.slot.filled .plus{display:none}
+.slot.loading::after{content:"Gesichter suchen …";position:absolute;inset:0;display:grid;place-items:center;background:#16131ccc;font-size:14px}
+#flip{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.opts{display:grid;gap:12px;background:var(--card);border-radius:16px;padding:14px 16px;margin:16px 0}
+.opts label{display:flex;align-items:center;gap:12px;font-size:15px}
+.opts input[type=range]{flex:1;accent-color:var(--acc);height:32px}
+.opts input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.opts span{width:7.5em;flex:none}
+body[data-mode=group] .only-transfer{display:none}
+#msg{min-height:1.5em;color:var(--dim);margin:0 0 10px}
+#result img{width:100%;border-radius:16px;display:block;background:var(--card)}
+.acts{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.acts a,.acts button{flex:1;min-height:48px;display:grid;place-items:center;border-radius:12px;border:0;background:var(--acc);color:#1a0f0b;font-family:inherit;font-weight:700;font-size:16px;text-decoration:none}
+.acts button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
+.hint{color:var(--dim);font-size:13px;margin-top:28px}
+body:not(.ready) .pair,body:not(.ready) .group{opacity:.4;pointer-events:none}
+</style>
+</head>
+<body data-mode="transfer">
+<main>
+<h1>Gesichtertausch</h1>
+<p id="status">Wird geladen …</p>
+
+<div class="tabs" role="tablist">
+  <button data-mode="transfer" aria-selected="true">Zwei Fotos</button>
+  <button data-mode="group" aria-selected="false">Gruppenfoto</button>
+</div>
+
+<div class="pair">
+  <label class="slot" id="slot-a"><input id="in-a" type="file" accept="image/*"><img alt=""><span class="plus">+</span><span class="lab">Gesicht von<span class="n">Foto wählen</span></span></label>
+  <button id="flip" aria-label="Fotos vertauschen">⇄</button>
+  <label class="slot" id="slot-b"><input id="in-b" type="file" accept="image/*"><img alt=""><span class="plus">+</span><span class="lab">Einsetzen in<span class="n">Foto wählen</span></span></label>
+</div>
+<div class="group">
+  <label class="slot" id="slot-c"><input id="in-c" type="file" accept="image/*"><img alt=""><span class="plus">+</span><span class="lab">Foto mit 2 oder mehr Gesichtern<span class="n">Foto wählen</span></span></label>
+</div>
+
+<div class="opts">
+  <label><span>Übergang</span><input id="feather" type="range" min="2" max="16" value="7"></label>
+  <label><span>Stärke</span><input id="strength" type="range" min="30" max="100" value="100"></label>
+  <label><input id="color" type="checkbox" checked> Hautfarbe und Licht angleichen</label>
+  <label class="only-transfer"><input id="all" type="checkbox" checked> Alle Gesichter im Zielfoto ersetzen</label>
+</div>
+
+<p id="msg"></p>
+<section id="result" hidden>
+  <img id="out" alt="Ergebnis">
+  <div class="acts">
+    <a id="save" download="gesichtertausch.jpg">Speichern</a>
+    <button id="share">Teilen</button>
+  </div>
+</section>
+
+<p class="hint">Alles bleibt auf deinem Gerät: Fotos werden nirgendwohin hochgeladen. Am besten klappt es mit gut beleuchteten Gesichtern, die ungefähr in die Kamera schauen.</p>
+</main>
+<script src="lib/delaunator.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
